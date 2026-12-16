@@ -8,9 +8,10 @@ use once_cell::sync::OnceCell;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
 use futures::StreamExt;
-use tsclientlib::{ConnectOptions, DisconnectOptions, Identity, StreamItem, ChannelId, Codec, OutAudio, MessageTarget, TextMessageTargetMode};
-use tsclientlib::audio::{AudioHandler, AudioData};
-use tsclientlib::events::Event;
+use tsclientlib::{ConnectOptions, DisconnectOptions, Identity, StreamItem, ChannelId, MessageTarget};
+use tsclientlib::audio::AudioHandler;
+use tsproto_packets::packets::{AudioData, CodecType, OutAudioBuf};
+use audiopus::{coder::Encoder, Application, Channels, SampleRate};
 
 static RUNTIME: OnceCell<Runtime> = OnceCell::new();
 static ENGINE: OnceCell<Arc<Ts3Engine>> = OnceCell::new();
@@ -154,35 +155,27 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
         engine.call_kotlin_void("onConnected", "()V", &[]);
 
         let mut audio_handler = AudioHandler::<()>::new();
+        let mut opus_encoder = Encoder::new(SampleRate::Hz48000, Channels::Mono, Application::Voip).ok();
+        let mut opus_out_buf = vec![0u8; 512];
         let mut audio_tick = tokio::time::interval(std::time::Duration::from_millis(20));
 
         loop {
             tokio::select! {
                 item = con.next() => {
                     match item {
-                        Some(Ok(StreamItem::BookEvents(events))) => {
-                            for ev in events {
-                                match ev {
-                                    Event::PropertyAdded { id, .. } | Event::PropertyChanged { id, .. } => {
-                                        let _ = id;
-                                    }
-                                    _ => {}
-                                }
-                            }
+                        Some(Ok(StreamItem::BookEvents(_events))) => {
                             if let Ok(state) = con.get_state() {
                                 let mut chan_list = Vec::new();
                                 for (cid, ch) in &state.channels {
                                     chan_list.push(format!("{}|{}|{}", cid.0, ch.name, if ch.has_password { "1" } else { "0" }));
                                 }
-                                engine.call_kotlin_string("onChannelsUpdated", &chan_list.join("
-"));
+                                engine.call_kotlin_string("onChannelsUpdated", &chan_list.join("\n"));
 
                                 let mut user_list = Vec::new();
                                 for (_clid, cl) in &state.clients {
                                     user_list.push(format!("{}|{}", cl.name, cl.channel.0));
                                 }
-                                engine.call_kotlin_string("onClientsUpdated", &user_list.join("
-"));
+                                engine.call_kotlin_string("onClientsUpdated", &user_list.join("\n"));
                             }
                         }
                         Some(Ok(StreamItem::Audio(packet))) => {
@@ -233,8 +226,17 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
                                 let gained: Vec<i16> = pcm.iter()
                                     .map(|&s| (s as f32 * gain).clamp(-32768.0, 32767.0) as i16)
                                     .collect();
-                                if let Ok(pkt) = OutAudio::new(Codec::OpusVoice, &gained) {
-                                    let _ = con.send_audio(pkt);
+                                if let Some(ref mut enc) = opus_encoder {
+                                    if let Ok(encoded_len) = enc.encode(&gained, &mut opus_out_buf) {
+                                        let pkt = OutAudioBuf::new(
+                                            AudioData::C2S {
+                                                id: 0,
+                                                codec: CodecType::OpusVoice,
+                                                data: &opus_out_buf[..encoded_len],
+                                            }
+                                        );
+                                        let _ = con.send_audio(pkt);
+                                    }
                                 }
                             }
                         }
