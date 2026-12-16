@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#08142B"
+    android:padding="12dp">
+
+    <!-- 1. HEADER ATAS -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="12dp">
+
+        <ImageView
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:src="@android:drawable/ic_menu_share"
+            android:background="@drawable/bg_circle_outline"
+            android:padding="10dp"
+            app:tint="#38BDF8" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="12dp">
+
+            <TextView
+                android:id="@+id/txtAppTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="POC RADIO TS3"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="RADIO DIGITAL • PUSH TO TALK"
+                android:textColor="#94A3B8"
+                android:textSize="10sp"
+                android:letterSpacing="0.08" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="end"
+            android:paddingEnd="10dp">
+
+            <TextView
+                android:id="@+id/txtHeaderStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="● Offline"
+                android:textColor="#94A3B8"
+                android:textStyle="bold"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/txtHeaderServer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Pilih server"
+                android:textColor="#CBD5E1"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnPowerConnect"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:src="@android:drawable/ic_lock_power_off"
+            android:background="@drawable/bg_power_button"
+            app:tint="#FACC15" />
+    </LinearLayout>
+
+    <!-- 2. BARIS NAVIGASI 5 MENU -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:weightSum="5"
+        android:layout_marginBottom="12dp">
+
+        <Button
+            android:id="@+id/tabBeranda"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="62dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:text="Beranda"
+            android:textSize="10sp"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            app:backgroundTint="#1E3A8A"
+            app:strokeColor="#38BDF8"
+            app:cornerRadius="12dp" />
+
+        <Button
+            android:id="@+id/tabChannel"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="62dp"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="2dp"
+            android:text="Channel"
+            android:textSize="10sp"
+            android:textAllCaps="false"
+            android:textColor="#CBD5E1"
+            app:backgroundTint="#0F2347"
+            app:strokeColor="#1E3A8A"
+            app:cornerRadius="12dp" />
+
+        <Button
+            android:id="@+id/tabPengguna"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="62dp"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="2dp"
+            android:text="Pengguna"
+            android:textSize="10sp"
+            android:textAllCaps="false"
+            android:textColor="#CBD5E1"
+            app:backgroundTint="#0F2347"
+            app:strokeColor="#1E3A8A"
+            app:cornerRadius="12dp" />
+
+        <Button
+            android:id="@+id/tabPesan"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="62dp"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="2dp"
+            android:text="Pesan"
+            android:textSize="10sp"
+            android:textAllCaps="false"
+            android:textColor="#CBD5E1"
+            app:backgroundTint="#0F2347"
+            app:strokeColor="#1E3A8A"
+            app:cornerRadius="12dp" />
+
+        <Button
+            android:id="@+id/tabPengaturan"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="62dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:text="Atur"
+            android:textSize="10sp"
+            android:textAllCaps="false"
+            android:textColor="#CBD5E1"
+            app:backgroundTint="#0F2347"
+            app:strokeColor="#1E3A8A"
+            app:cornerRadius="12dp" />
+    </LinearLayout>
+
+    <!-- 3. AREA KONTEN DINAMIS -->
+    <FrameLayout
+        android:id="@+id/contentContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginBottom="10dp">
+
+        <!-- TAMPILAN DEFAULT TAB BERANDA -->
+        <LinearLayout
+            android:id="@+id/layoutBeranda"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1.1"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card_navy"
+                android:padding="14dp"
+                android:layout_marginBottom="10dp">
+
+                <TextView
+                    android:id="@+id/txtMainConnTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="● BELUM TERHUBUNG"
+                    android:textColor="#94A3B8"
+                    android:textStyle="bold"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/txtActiveSpeaker"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="—"
+                        android:textColor="#FFFFFF"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="12dp" />
+
+                    <Button
+                        android:id="@+id/btnSelectServerMain"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Pilih server ›"
+                        android:textAllCaps="false"
+                        android:textColor="#E2E8F0"
+                        app:strokeColor="#475569"
+                        app:cornerRadius="20dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="0.9"
+                android:orientation="vertical"
+                android:background="@drawable/bg_card_navy"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AKTIVITAS TERBARU"
+                    android:textColor="#94A3B8"
+                    android:textStyle="bold"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/txtRecentLog"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="Belum terhubung"
+                    android:textColor="#64748B"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Container Khusus Menu Pesan (Chat TS3) -->
+        <LinearLayout
+            android:id="@+id/layoutPesan"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card_navy"
+            android:padding="12dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/txtChatHistory"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:text="Riwayat Pesan Channel:
+"
+                android:textColor="#E2E8F0"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="8dp">
+
+                <EditText
+                    android:id="@+id/edtChatMessage"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:hint="Tulis pesan ke channel..."
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#64748B"
+                    android:background="#08142B"
+                    android:paddingHorizontal="12dp" />
+
+                <Button
+                    android:id="@+id/btnSendChat"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="6dp"
+                    android:text="Kirim"
+                    android:backgroundTint="#2563EB" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- 4. DUA KARTU BAWAH BERDAMPINGAN -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="155dp"
+        android:orientation="horizontal"
+        android:weightSum="2">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginEnd="5dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card_navy"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="≡ Status Server"
+                android:textColor="#4ADE80"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtBottomServerName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Pilih server"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:layout_marginTop="2dp" />
+
+            <TextView
+                android:id="@+id/txtCodecBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Opus 64 kbps"
+                android:textColor="#FACC15"
+                android:textSize="10sp"
+                android:background="@drawable/bg_badge_yellow"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:layout_marginTop="8dp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <SeekBar
+                    android:id="@+id/seekQuickRx"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="150"
+                    android:progress="70" />
+
+                <TextView
+                    android:id="@+id/txtRxPercent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="70%"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginStart="5dp"
+            android:orientation="vertical"
+            android:background="@drawable/bg_card_navy"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/btnQuickSwitchChannel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="CHANNEL  ›"
+                android:textColor="#94A3B8"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtCurrentChannel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="—"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:layout_marginTop="2dp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/btnPttMain"
+                android:layout_width="match_parent"
+                android:layout_height="68dp"
+                android:text="TEKAN PTT"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:textColor="#93C5FD"
+                app:backgroundTint="#1E3A8A"
+                app:strokeColor="#3B82F6"
+                app:strokeWidth="1dp"
+                app:cornerRadius="34dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>
