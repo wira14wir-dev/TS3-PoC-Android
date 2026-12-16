@@ -30,7 +30,7 @@ jobs:
 
       - name: Instal Cargo NDK & Dependensi Build
         run: |
-          sudo apt-get update && sudo apt-get install -y cmake pkg-config
+          sudo apt-get update && sudo apt-get install -y cmake pkg-config build-essential
           cargo install cargo-ndk
 
       - name: Kompilasi Engine Suara TS3 (Rust ke .so)
