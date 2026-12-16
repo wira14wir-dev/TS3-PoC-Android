@@ -8,9 +8,11 @@ use once_cell::sync::OnceCell;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
 use futures::StreamExt;
+use slog::{Discard, Logger, o};
 use tsclientlib::{ConnectOptions, DisconnectOptions, Identity, StreamItem, ChannelId, MessageTarget};
 use tsclientlib::audio::AudioHandler;
-use tsproto_packets::packets::{AudioData, CodecType, OutAudio};
+use tsclientlib::audio::opus::{Encoder, Application, Channels, SampleRate};
+use tsproto_packets::packets::{AudioData, CodecType, InAudio, OutAudio};
 
 static RUNTIME: OnceCell<Runtime> = OnceCell::new();
 static ENGINE: OnceCell<Arc<Ts3Engine>> = OnceCell::new();
@@ -122,13 +124,7 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
     get_runtime().spawn(async move {
         engine.call_kotlin_string("onStatusChanged", "Membangun Identitas & Koneksi...");
 
-        let identity = match Identity::create() {
-            Ok(id) => id,
-            Err(e) => {
-                engine.call_kotlin_string("onConnectionError", &format!("Gagal buat identitas: {:?}", e));
-                return;
-            }
-        };
+        let identity = Identity::create();
 
         let mut opts = ConnectOptions::new(address)
             .identity(identity)
@@ -141,7 +137,7 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
             opts = opts.channel(chan_str);
         }
 
-        let mut con = match opts.connect().await {
+        let mut con = match opts.connect() {
             Ok(c) => c,
             Err(e) => {
                 engine.is_connected.store(false, Ordering::SeqCst);
@@ -153,7 +149,10 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
         engine.is_connected.store(true, Ordering::SeqCst);
         engine.call_kotlin_void("onConnected", "()V", &[]);
 
-        let mut audio_handler = AudioHandler::<()>::new();
+        let logger = Logger::root(Discard, o!());
+        let mut audio_handler = AudioHandler::<()>::new(logger);
+        let mut opus_encoder = Encoder::new(SampleRate::Hz48000, Channels::Mono, Application::Voip).ok();
+        let mut opus_out_buf = vec![0u8; 512];
         let mut audio_tick = tokio::time::interval(std::time::Duration::from_millis(20));
 
         loop {
@@ -176,13 +175,16 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
                             }
                         }
                         Some(Ok(StreamItem::Audio(packet))) => {
-                            let from = packet.data().from();
-                            if let Ok(state) = con.get_state() {
-                                if let Some(cl) = state.clients.get(&from) {
+                            let from_id = match packet.data().data() {
+                                AudioData::S2C { from, .. } | AudioData::S2CWhisper { from, .. } => Some(*from),
+                                _ => None,
+                            };
+                            if let (Some(from), Ok(state)) = (from_id, con.get_state()) {
+                                if let Some(cl) = state.clients.get(&tsclientlib::ClientId(from)) {
                                     engine.call_kotlin_string("onSpeakerChanged", &cl.name);
                                 }
                             }
-                            let _ = audio_handler.handle_packet(packet);
+                            let _ = audio_handler.handle_packet((), packet);
                         }
                         Some(Ok(StreamItem::MessageEvent(msg))) => {
                             let text_debug = format!("{:?}", msg);
@@ -214,7 +216,7 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
                 cmd = cmd_rx.recv() => {
                     match cmd {
                         Some(EngineCmd::Disconnect) | None => {
-                            let _ = con.disconnect(DisconnectOptions::default()).await;
+                            let _ = con.disconnect(DisconnectOptions::default());
                             break;
                         }
                         Some(EngineCmd::SendAudio(pcm)) => {
@@ -223,8 +225,17 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
                                 let gained: Vec<i16> = pcm.iter()
                                     .map(|&s| (s as f32 * gain).clamp(-32768.0, 32767.0) as i16)
                                     .collect();
-                                if let Ok(pkt) = audio_handler.encode_audio(CodecType::OpusVoice, &gained) {
-                                    let _ = con.send_audio(pkt);
+                                if let Some(ref mut enc) = opus_encoder {
+                                    if let Ok(encoded_len) = enc.encode(&gained, &mut opus_out_buf) {
+                                        let pkt = OutAudio::new(
+                                            AudioData::C2S {
+                                                id: 0,
+                                                codec: CodecType::OpusVoice,
+                                                data: &opus_out_buf[..encoded_len],
+                                            }
+                                        );
+                                        let _ = con.send_audio(pkt);
+                                    }
                                 }
                             }
                         }
