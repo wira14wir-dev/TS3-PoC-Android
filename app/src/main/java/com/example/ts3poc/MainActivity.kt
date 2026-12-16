@@ -170,8 +170,7 @@ class MainActivity : AppCompatActivity() {
             if (text.isNotEmpty()) {
                 Ts3NativeBridge.sendTextMessage(text)
                 val sender = activeServer?.nickname ?: "Saya"
-                txtHistory.append("
-[$sender]: $text")
+                txtHistory.append("\n[$sender]: $text")
                 edtMsg.text.clear()
             }
         }
@@ -187,7 +186,9 @@ class MainActivity : AppCompatActivity() {
             setPadding(48, 24, 48, 12)
         }
 
-        val lblTx = TextView(this).apply { text = "Pengaturan Audio TX / Mic Gain (${storage.getTxGain()}%)" }
+        val lblTx = TextView(this).apply {
+            text = "Pengaturan Audio TX / Mic Gain (${storage.getTxGain()}%)"
+        }
         val seekTx = SeekBar(this).apply {
             max = 200
             progress = storage.getTxGain()
@@ -202,15 +203,16 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        val lblRx = TextView(this).apply { text = "
-Pengaturan Audio RX / Speaker (${storage.getRxGain()}%)" }
+        val lblRx = TextView(this).apply {
+            text = "Pengaturan Audio RX / Speaker (${storage.getRxGain()}%)"
+            setPadding(0, 24, 0, 0)
+        }
         val seekRx = SeekBar(this).apply {
             max = 150
             progress = storage.getRxGain()
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) {
-                    lblRx.text = "
-Pengaturan Audio RX / Speaker ($p%)"
+                    lblRx.text = "Pengaturan Audio RX / Speaker ($p%)"
                     storage.setRxGain(p)
                     Ts3NativeBridge.setRxBoost(p / 100f)
                 }
@@ -288,7 +290,7 @@ Pengaturan Audio RX / Speaker ($p%)"
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_PTT || keyCode == KeyEvent.KEYCODE_F1) {
+        if (keyCode == 260 || keyCode == KeyEvent.KEYCODE_F1 || keyCode == KeyEvent.KEYCODE_HEADSETHOOK) {
             if (event?.repeatCount == 0) startTransmit()
             return true
         }
@@ -296,7 +298,7 @@ Pengaturan Audio RX / Speaker ($p%)"
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_PTT || keyCode == KeyEvent.KEYCODE_F1) {
+        if (keyCode == 260 || keyCode == KeyEvent.KEYCODE_F1 || keyCode == KeyEvent.KEYCODE_HEADSETHOOK) {
             stopTransmit()
             return true
         }
@@ -311,7 +313,7 @@ Pengaturan Audio RX / Speaker ($p%)"
             addAction("com.android.ptt.key.down")
             addAction("com.android.ptt.key.up")
         }
-        registerReceiver(pocPttReceiver, filter, RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(this, pocPttReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
     }
 
     override fun onPause() {
