@@ -18,8 +18,26 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Terima Lisensi Android SDK Bawaan
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+      - name: Terima Lisensi & Pasang NDK Android
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125"
+
+      - name: Siapkan Rust & Cargo NDK
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Instal Cargo NDK & Dependensi Build
+        run: |
+          sudo apt-get update && sudo apt-get install -y cmake pkg-config
+          cargo install cargo-ndk
+
+      - name: Kompilasi Engine Suara TS3 (Rust ke .so)
+        working-directory: rust_ts3
+        run: |
+          export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125
+          cargo ndk -t armeabi-v7a -t arm64-v8a -o ../app/src/main/jniLibs build --release
 
       - name: Instal & Jalankan Gradle
         run: |
