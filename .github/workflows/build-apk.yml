@@ -18,13 +18,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Siapkan Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Terima Lisensi Android SDK Bawaan
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Instal & Jalankan Gradle
         run: |
-          sudo apt-get update
-          sudo apt-get install -y wget unzip
           wget -q https://services.gradle.org/distributions/gradle-8.4-bin.zip -P /tmp
           sudo unzip -q -d /opt/gradle /tmp/gradle-8.4-bin.zip
           /opt/gradle/gradle-8.4/bin/gradle assembleDebug
