@@ -10,8 +10,8 @@ use tokio::sync::mpsc;
 use futures::StreamExt;
 use tsclientlib::{ConnectOptions, DisconnectOptions, Identity, StreamItem, ChannelId, MessageTarget};
 use tsclientlib::audio::AudioHandler;
+use tsclientlib::audio::opus::{Encoder, Application, Channels, SampleRate};
 use tsproto_packets::packets::{AudioData, CodecType, OutAudioBuf};
-use audiopus::{coder::Encoder, Application, Channels, SampleRate};
 
 static RUNTIME: OnceCell<Runtime> = OnceCell::new();
 static ENGINE: OnceCell<Arc<Ts3Engine>> = OnceCell::new();
