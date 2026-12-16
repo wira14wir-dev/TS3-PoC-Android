@@ -18,16 +18,16 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Siapkan Android SDK & NDK
+      - name: Siapkan Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.4'
-
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Instal & Jalankan Gradle
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget unzip
+          wget -q https://services.gradle.org/distributions/gradle-8.4-bin.zip -P /tmp
+          sudo unzip -q -d /opt/gradle /tmp/gradle-8.4-bin.zip
+          /opt/gradle/gradle-8.4/bin/gradle assembleDebug
 
       - name: Upload Hasil APK
         uses: actions/upload-artifact@v4
