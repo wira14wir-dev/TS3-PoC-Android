@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -19,17 +20,21 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), Ts3EventListener {
 
     private lateinit var storage: ServerStorage
     private lateinit var audioManager: AudioManager
     private var activeServer: ServerProfile? = null
     private var isTransmitting = false
 
+    private var liveChannels: List<Ts3Channel> = emptyList()
+    private var liveUsers: List<String> = emptyList()
+
     private lateinit var txtHeaderStatus: TextView
     private lateinit var txtHeaderServer: TextView
     private lateinit var txtMainConnTitle: TextView
     private lateinit var txtActiveSpeaker: TextView
+    private lateinit var txtRecentLog: TextView
     private lateinit var txtBottomServerName: TextView
     private lateinit var txtCurrentChannel: TextView
     private lateinit var btnPttMain: Button
@@ -53,14 +58,26 @@ class MainActivity : AppCompatActivity() {
         audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
         audioManager.isSpeakerphoneOn = true
 
-        checkAudioPermission()
+        Ts3NativeBridge.listener = this
+        Ts3NativeBridge.initEngine()
+
+        checkPermissions()
         bindViews()
         loadInitialServer()
     }
 
-    private fun checkAudioPermission() {
+    private fun checkPermissions() {
+        val needed = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 101)
         }
     }
 
@@ -70,6 +87,7 @@ class MainActivity : AppCompatActivity() {
         txtHeaderServer = findViewById(R.id.txtHeaderServer)
         txtMainConnTitle = findViewById(R.id.txtMainConnTitle)
         txtActiveSpeaker = findViewById(R.id.txtActiveSpeaker)
+        txtRecentLog = findViewById(R.id.txtRecentLog)
         txtBottomServerName = findViewById(R.id.txtBottomServerName)
         txtCurrentChannel = findViewById(R.id.txtCurrentChannel)
         btnPttMain = findViewById(R.id.btnPttMain)
@@ -83,6 +101,7 @@ class MainActivity : AppCompatActivity() {
         seekQuickRx.progress = savedRx
         txtRxPercent.text = "$savedRx%"
         Ts3NativeBridge.setTxGain(storage.getTxGain() / 100f)
+        Ts3NativeBridge.setRxBoost(savedRx / 100f)
 
         btnSelectServer.setOnClickListener {
             ServerDialogHelper.showServerListDialog(this, storage) { selected ->
@@ -94,13 +113,22 @@ class MainActivity : AppCompatActivity() {
         btnPower.setOnClickListener {
             if (Ts3NativeBridge.isConnected()) {
                 Ts3NativeBridge.disconnect()
+                stopService(Intent(this, Ts3RadioService::class.java))
                 updateConnectionUI(false)
             } else {
                 val server = activeServer
                 if (server == null) {
-                    Toast.makeText(this, "Pilih server terlebih dahulu!", Toast.LENGTH_SHORT).show()
-                } else if (Ts3NativeBridge.connect(server)) {
-                    updateConnectionUI(true)
+                    Toast.makeText(this, "Pilih atau tambah server terlebih dahulu!", Toast.LENGTH_SHORT).show()
+                } else {
+                    txtMainConnTitle.text = "● MENGHUBUNGKAN..."
+                    txtMainConnTitle.setTextColor(Color.parseColor("#FACC15"))
+                    val serviceIntent = Intent(this, Ts3RadioService::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(serviceIntent)
+                    } else {
+                        startService(serviceIntent)
+                    }
+                    Ts3NativeBridge.connect(server)
                 }
             }
         }
@@ -135,25 +163,25 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.tabChannel).setOnClickListener {
-            val channels = listOf(
-                Ts3Channel(1, "Lobby Utama", false, 5),
-                Ts3Channel(2, "Ruang Koordinasi (Terkunci)", true, 3),
-                Ts3Channel(3, "Channel Lapangan", false, 8)
-            )
-            val names = channels.map { if (it.hasPassword) "🔒 ${it.name}" else it.name }.toTypedArray()
+            if (liveChannels.isEmpty()) {
+                Toast.makeText(this, "Hubungkan ke server TS3 untuk memuat daftar channel", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val names = liveChannels.map { if (it.hasPassword) "🔒 ${it.name}" else it.name }.toTypedArray()
             AlertDialog.Builder(this)
-                .setTitle("Pilih Channel TS3")
+                .setTitle("Pilih Channel TS3 (${liveChannels.size})")
                 .setItems(names) { _, which ->
-                    ChannelSwitchHelper.onChannelClicked(this, channels[which]) { newChannel ->
+                    ChannelSwitchHelper.onChannelClicked(this, liveChannels[which]) { newChannel ->
                         txtCurrentChannel.text = newChannel
                     }
                 }.show()
         }
 
         findViewById<Button>(R.id.tabPengguna).setOnClickListener {
+            val users = if (liveUsers.isEmpty()) arrayOf("• Belum ada data pengguna") else liveUsers.map { "• $it" }.toTypedArray()
             AlertDialog.Builder(this)
-                .setTitle("Pengguna Online")
-                .setItems(arrayOf("• ${activeServer?.nickname ?: "Anda"} (Aktif)"), null)
+                .setTitle("Pengguna Online (${liveUsers.size})")
+                .setItems(users, null)
                 .setPositiveButton("Tutup", null)
                 .show()
         }
@@ -167,10 +195,11 @@ class MainActivity : AppCompatActivity() {
             val edtMsg = findViewById<EditText>(R.id.edtChatMessage)
             val txtHistory = findViewById<TextView>(R.id.txtChatHistory)
             val text = edtMsg.text.toString().trim()
-            if (text.isNotEmpty()) {
+            if (text.isNotEmpty() && Ts3NativeBridge.isConnected()) {
                 Ts3NativeBridge.sendTextMessage(text)
                 val sender = activeServer?.nickname ?: "Saya"
-                txtHistory.append("\n[$sender]: $text")
+                txtHistory.append("
+[$sender]: $text")
                 edtMsg.text.clear()
             }
         }
@@ -259,6 +288,8 @@ class MainActivity : AppCompatActivity() {
             txtMainConnTitle.setTextColor(Color.parseColor("#4ADE80"))
             txtActiveSpeaker.text = activeServer?.nickname ?: "STANDBY"
             txtCurrentChannel.text = activeServer?.defaultChannel?.ifEmpty { "Lobby Utama" } ?: "Lobby Utama"
+            txtRecentLog.text = "Terhubung ke ${activeServer?.host}:${activeServer?.port}
+Loudspeaker & Background Audio Aktif"
             btnPttMain.text = "TEKAN PTT"
         } else {
             txtHeaderStatus.text = "● Offline"
@@ -267,6 +298,7 @@ class MainActivity : AppCompatActivity() {
             txtMainConnTitle.setTextColor(Color.parseColor("#94A3B8"))
             txtActiveSpeaker.text = "—"
             txtCurrentChannel.text = "—"
+            txtRecentLog.text = "Belum terhubung"
             btnPttMain.text = "BELUM TERHUBUNG"
         }
     }
@@ -287,6 +319,51 @@ class MainActivity : AppCompatActivity() {
         btnPttMain.setBackgroundColor(Color.parseColor("#1E3A8A"))
         txtActiveSpeaker.text = activeServer?.nickname ?: "STANDBY"
         Ts3NativeBridge.setClientTalking(false)
+    }
+
+    // --- Callback Real-Time dari Engine TS3 ---
+    override fun onStatusChanged(status: String) {
+        txtRecentLog.text = status
+    }
+
+    override fun onConnected() {
+        updateConnectionUI(true)
+        Toast.makeText(this, "Berhasil terhubung ke Server TS3!", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDisconnected() {
+        updateConnectionUI(false)
+        stopService(Intent(this, Ts3RadioService::class.java))
+    }
+
+    override fun onConnectionError(error: String) {
+        updateConnectionUI(false)
+        stopService(Intent(this, Ts3RadioService::class.java))
+        txtRecentLog.text = error
+        Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+    }
+
+    override fun onChannelsUpdated(channels: List<Ts3Channel>) {
+        liveChannels = channels
+        if (channels.isNotEmpty() && txtCurrentChannel.text == "Lobby Utama") {
+            txtCurrentChannel.text = channels.first().name
+        }
+    }
+
+    override fun onClientsUpdated(clients: List<String>) {
+        liveUsers = clients
+    }
+
+    override fun onSpeakerChanged(speakerName: String) {
+        if (!isTransmitting) {
+            txtActiveSpeaker.text = "🔊 $speakerName (RX)"
+            txtRecentLog.text = "Menerima modulasi dari: $speakerName"
+        }
+    }
+
+    override fun onChatReceived(message: String) {
+        findViewById<TextView>(R.id.txtChatHistory).append("
+$message")
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
