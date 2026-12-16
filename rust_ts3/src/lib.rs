@@ -10,8 +10,7 @@ use tokio::sync::mpsc;
 use futures::StreamExt;
 use tsclientlib::{ConnectOptions, DisconnectOptions, Identity, StreamItem, ChannelId, MessageTarget};
 use tsclientlib::audio::AudioHandler;
-use tsclientlib::audio::opus::{Encoder, Application, Channels, SampleRate};
-use tsproto_packets::packets::{AudioData, CodecType, OutAudioBuf};
+use tsproto_packets::packets::{AudioData, CodecType, OutAudio};
 
 static RUNTIME: OnceCell<Runtime> = OnceCell::new();
 static ENGINE: OnceCell<Arc<Ts3Engine>> = OnceCell::new();
@@ -155,8 +154,6 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
         engine.call_kotlin_void("onConnected", "()V", &[]);
 
         let mut audio_handler = AudioHandler::<()>::new();
-        let mut opus_encoder = Encoder::new(SampleRate::Hz48000, Channels::Mono, Application::Voip).ok();
-        let mut opus_out_buf = vec![0u8; 512];
         let mut audio_tick = tokio::time::interval(std::time::Duration::from_millis(20));
 
         loop {
@@ -226,17 +223,8 @@ pub extern "system" fn Java_com_example_ts3poc_Ts3NativeBridge_nativeConnect(
                                 let gained: Vec<i16> = pcm.iter()
                                     .map(|&s| (s as f32 * gain).clamp(-32768.0, 32767.0) as i16)
                                     .collect();
-                                if let Some(ref mut enc) = opus_encoder {
-                                    if let Ok(encoded_len) = enc.encode(&gained, &mut opus_out_buf) {
-                                        let pkt = OutAudioBuf::new(
-                                            AudioData::C2S {
-                                                id: 0,
-                                                codec: CodecType::OpusVoice,
-                                                data: &opus_out_buf[..encoded_len],
-                                            }
-                                        );
-                                        let _ = con.send_audio(pkt);
-                                    }
+                                if let Ok(pkt) = audio_handler.encode_audio(CodecType::OpusVoice, &gained) {
+                                    let _ = con.send_audio(pkt);
                                 }
                             }
                         }
