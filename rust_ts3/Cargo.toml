@@ -10,6 +10,7 @@ crate-type = ["cdylib"]
 jni = "0.21"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
 futures = "0.3"
+slog = "2.7"
 tsclientlib = { version = "0.2.0", features = ["audiopus"] }
 tsproto-types = "0.1"
 tsproto-packets = "0.1"
